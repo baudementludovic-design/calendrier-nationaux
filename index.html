@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#102a4c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Nationaux 2027">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
   <title>Calendrier des nationaux F.F.P.J.P</title>
   <meta name="description" content="Retrouvez les nationaux séniors et jeunes de la F.F.P.J.P. pour la saison 2027.">
   <link rel="canonical" href="https://calendrier.ffpjp.com/">
@@ -108,5 +114,6 @@
     setOptions();render();sync();
   })();
   </script>
+  <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}))}</script>
 </body>
 </html>

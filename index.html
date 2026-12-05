@@ -88,12 +88,20 @@
     $("detail").addEventListener("click",e=>{const action=e.target.closest("[data-nav]");if(!action)return;const x=data.find(x=>x.id==action.dataset.id);if(!x||!x.address)return;action.dataset.nav==="waze"?openWaze(x.address):requestItinerary(x.address)});$("navChoice").querySelectorAll("[data-ios-nav]").forEach(button=>button.onclick=()=>{const choice=button.dataset.iosNav;if($("rememberNavChoice").checked)try{localStorage.setItem(NAV_STORAGE_KEY,choice)}catch(e){}$("navChoice").close();choice==="google"?openGoogleMaps(pendingNavAddress):openAppleMaps(pendingNavAddress)});$("cancelNavChoice").onclick=()=>$("navChoice").close();restoreFilterPreferences();$("search").value=state.search;$("hidePast").checked=state.hidePast;
     const VISIT_COUNTER_URL="https://script.google.com/macros/s/AKfycbyxi3RYKcJPSvIvSdASPLqY5bImzs2davNbbdqO7BMTlynp4-wkXgQPYIA2kxnOG7V_9Q/exec";
     const VISIT_SESSION_KEY="nationaux2027_visit_counted_v1";
+    const VISITOR_STORAGE_KEY="nationaux2027_anonymous_visitor_v1";
+    function getAnonymousVisitorId(){
+      try{
+        let id=localStorage.getItem(VISITOR_STORAGE_KEY)||"";
+        if(!id){id=globalThis.crypto?.randomUUID?.()||`v-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;localStorage.setItem(VISITOR_STORAGE_KEY,id)}
+        return id;
+      }catch(e){return ""}
+    }
     function countVisitOncePerTab(){
       if(!VISIT_COUNTER_URL||!VISIT_COUNTER_URL.startsWith("https://script.google.com/macros/s/"))return;
       try{
         if(sessionStorage.getItem(VISIT_SESSION_KEY))return;
         sessionStorage.setItem(VISIT_SESSION_KEY,"1");
-        fetch(VISIT_COUNTER_URL,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:new URLSearchParams({source:"calendrier-nationaux-2027"}).toString()}).catch(()=>sessionStorage.removeItem(VISIT_SESSION_KEY));
+        fetch(VISIT_COUNTER_URL,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:new URLSearchParams({source:"calendrier-nationaux-2027",visitorId:getAnonymousVisitorId()}).toString()}).catch(()=>sessionStorage.removeItem(VISIT_SESSION_KEY));
       }catch(e){}
     }
     countVisitOncePerTab();

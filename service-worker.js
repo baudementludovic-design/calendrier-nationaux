@@ -1,10 +1,14 @@
-const CACHE_NAME = "nationaux-2027-v3";
+const CACHE_NAME = "nationaux-2027-v5";
 const APP_SHELL = [
   "./",
   "./manifest.webmanifest",
   "./icon-180.png",
   "./icon-192.png",
-  "./icon-512.png"
+  "./icon-512.png",
+  "./icon-maskable-192.png",
+  "./icon-maskable-512.png",
+  "./logo-credit-mutuel-footer.jpg",
+  "./logo-obut-footer.jpg"
 ];
 
 self.addEventListener("install", event => {

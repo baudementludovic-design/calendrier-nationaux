@@ -117,5 +117,151 @@ alt="Logo Vals"><img src="./logo-credit-mutuel-footer.jpg" alt="Logo Crédit Mut
   })();
   </script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}))}</script>
+  <script>
+  (()=>{
+    const exportButton=document.getElementById("exportPdf");
+    if(!exportButton)return;
+    const originalExport=exportButton.onclick;
+    const isIosStandalone=()=>{
+      const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+      return ios&&(navigator.standalone===true||window.matchMedia("(display-mode: standalone)").matches);
+    };
+    const loadScript=src=>new Promise((resolve,reject)=>{
+      const existing=document.querySelector(`script[src="${src}"]`);
+      if(existing){
+        if(existing.dataset.loaded==="true")resolve();
+        else{
+          existing.addEventListener("load",resolve,{once:true});
+          existing.addEventListener("error",reject,{once:true});
+        }
+        return;
+      }
+      const script=document.createElement("script");
+      script.src=src;
+      script.async=true;
+      script.onload=()=>{script.dataset.loaded="true";resolve()};
+      script.onerror=reject;
+      document.head.appendChild(script);
+    });
+    async function ensurePdfTools(){
+      if(!window.jspdf?.jsPDF)await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js");
+      if(typeof window.jspdf?.jsPDF?.API?.autoTable!=="function")await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js");
+      if(!window.jspdf?.jsPDF||typeof window.jspdf.jsPDF.API.autoTable!=="function")throw new Error("Bibliothèque PDF indisponible");
+    }
+    const imageForPdf=img=>new Promise(resolve=>{
+      const convert=()=>{
+        try{
+          const canvas=document.createElement("canvas"),width=img.naturalWidth||img.width,height=img.naturalHeight||img.height;
+          if(!width||!height){resolve(null);return}
+          const scale=Math.min(1,520/Math.max(width,height));
+          canvas.width=Math.max(1,Math.round(width*scale));
+          canvas.height=Math.max(1,Math.round(height*scale));
+          const context=canvas.getContext("2d");
+          context.fillStyle="#fff";
+          context.fillRect(0,0,canvas.width,canvas.height);
+          context.drawImage(img,0,0,canvas.width,canvas.height);
+          resolve({data:canvas.toDataURL("image/jpeg",.82),ratio:width/height});
+        }catch(error){resolve(null)}
+      };
+      if(img.complete&&img.naturalWidth)convert();
+      else{
+        img.addEventListener("load",convert,{once:true});
+        img.addEventListener("error",()=>resolve(null),{once:true});
+      }
+    });
+    function addPartnerFooter(doc,logos){
+      const pageWidth=doc.internal.pageSize.getWidth(),pageHeight=doc.internal.pageSize.getHeight(),y=pageHeight-20;
+      doc.setFillColor(16,49,84);
+      doc.rect(0,y,pageWidth,20,"F");
+      doc.setTextColor(255,255,255);
+      doc.setFont("helvetica","bold");
+      doc.setFontSize(6.7);
+      doc.text("NOS PARTENAIRES F.F.P.J.P.",7,y+10.5);
+      const boxX=55,boxY=y+3,boxWidth=pageWidth-boxX-7,boxHeight=14;
+      doc.setFillColor(255,255,255);
+      doc.roundedRect(boxX,boxY,boxWidth,boxHeight,1.5,1.5,"F");
+      if(!logos.length)return;
+      const slotWidth=boxWidth/logos.length;
+      logos.forEach((logo,index)=>{
+        const maxWidth=slotWidth-4,maxHeight=9,width=Math.min(maxWidth,maxHeight*logo.ratio),height=width/logo.ratio;
+        doc.addImage(logo.data,"JPEG",boxX+index*slotWidth+(slotWidth-width)/2,boxY+(boxHeight-height)/2,width,height,undefined,"FAST");
+      });
+    }
+    async function createIosPdf(){
+      await ensurePdfTools();
+      const report=document.querySelector("#printReport table");
+      if(!report)throw new Error("Tableau PDF introuvable");
+      const head=[[...report.querySelectorAll("thead th")].map(cell=>cell.textContent.trim())];
+      const body=[...report.querySelectorAll("tbody tr")].map(row=>[...row.cells].map(cell=>cell.innerText.trim()));
+      const logoElements=[...document.querySelectorAll(".footer-logos img")];
+      const logos=(await Promise.all(logoElements.map(imageForPdf))).filter(Boolean);
+      const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
+      doc.setProperties({title:"Calendrier des nationaux F.F.P.J.P 2027",subject:"Calendrier des compétitions nationales 2027"});
+      doc.setTextColor(16,49,84);
+      doc.setFont("helvetica","bold");
+      doc.setFontSize(14);
+      doc.text("Calendrier des Nationaux 2027",10,12);
+      doc.setFont("helvetica","normal");
+      doc.setFontSize(8);
+      doc.text(`${body.length} compétition${body.length>1?"s":""} correspondant aux filtres actifs`,10,18);
+      doc.autoTable({
+        startY:22,
+        margin:{left:7,right:7,bottom:25},
+        head,
+        body,
+        theme:"grid",
+        styles:{font:"helvetica",fontSize:5.2,cellPadding:1.15,textColor:[20,36,55],lineColor:[155,170,188],lineWidth:.12,overflow:"linebreak",valign:"top"},
+        headStyles:{fillColor:[16,49,84],textColor:[255,255,255],fontStyle:"bold",fontSize:5.4},
+        alternateRowStyles:{fillColor:[247,249,251]},
+        showHead:"everyPage",
+        rowPageBreak:"avoid"
+      });
+      const pages=doc.getNumberOfPages();
+      for(let page=1;page<=pages;page++){
+        doc.setPage(page);
+        addPartnerFooter(doc,logos);
+        doc.setTextColor(80,90,105);
+        doc.setFont("helvetica","normal");
+        doc.setFontSize(6);
+        doc.text(`${page}/${pages}`,doc.internal.pageSize.getWidth()-8,doc.internal.pageSize.getHeight()-2.5,{align:"right"});
+      }
+      const blob=doc.output("blob"),file=new File([blob],"calendrier-nationaux-2027.pdf",{type:"application/pdf"});
+      if(navigator.share&&navigator.canShare?.({files:[file]})){
+        try{
+          await navigator.share({files:[file],title:"Calendrier des nationaux F.F.P.J.P 2027"});
+          return;
+        }catch(error){if(error?.name==="AbortError")return}
+      }
+      const url=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=url;
+      link.download=file.name;
+      link.target="_blank";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }
+    exportButton.onclick=async event=>{
+      if(!isIosStandalone()){
+        originalExport?.call(exportButton,event);
+        return;
+      }
+      const nativePrint=window.print;
+      window.print=()=>{};
+      try{originalExport?.call(exportButton,event)}finally{window.print=nativePrint}
+      const label=exportButton.textContent;
+      exportButton.disabled=true;
+      exportButton.textContent="Génération du PDF…";
+      try{await createIosPdf()}
+      catch(error){
+        console.error("Export PDF iOS",error);
+        alert("Le PDF n’a pas pu être généré. Vérifiez la connexion Internet puis réessayez, ou ouvrez la page dans Safari.");
+      }finally{
+        exportButton.disabled=false;
+        exportButton.textContent=label;
+      }
+    };
+  })();
+  </script>
 </body>
 </html>
